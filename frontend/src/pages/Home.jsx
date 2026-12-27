@@ -1,8 +1,8 @@
-
+```jsx
 import { useState, useEffect, useCallback } from "react";
 import diseaseInfo from "../data/diseaseInfo";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://tomato-platform-5.onrender.com";
 
 function Home() {
   const [file, setFile] = useState(null);
@@ -32,7 +32,7 @@ function Home() {
 
       setHistory(data.history || []);
     } catch (err) {
-      setHistoryError(err.message);
+      setHistoryError(err.message || "Unable to connect to the server.");
     } finally {
       setHistoryLoading(false);
     }
@@ -41,6 +41,15 @@ function Home() {
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
+
+  // Clean up image preview URL
+  useEffect(() => {
+    return () => {
+      if (preview) {
+        URL.revokeObjectURL(preview);
+      }
+    };
+  }, [preview]);
 
   // Handle image selection
   const handleImageChange = (event) => {
@@ -87,12 +96,14 @@ function Home() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.detail || "Prediction failed.");
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Prediction failed. Please try again."
+        );
       }
 
       setResult(data);
-
-      // Refresh history after successful prediction
       await fetchHistory();
 
     } catch (err) {
@@ -442,3 +453,4 @@ const styles = {
 };
 
 export default Home;
+```
