@@ -21,8 +21,28 @@ load_dotenv(ENV_PATH)
 # --------------------------------------------------
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
-
 SUPABASE_KEY = os.getenv("SUPABASE_SECRET_KEY")
+
+
+# --------------------------------------------------
+# SAFE ENVIRONMENT DIAGNOSTICS
+# --------------------------------------------------
+
+print("----------------------------------------")
+print("SUPABASE ENVIRONMENT CHECK")
+print("----------------------------------------")
+
+print(
+    "SUPABASE_URL configured:",
+    bool(SUPABASE_URL)
+)
+
+print(
+    "SUPABASE_SECRET_KEY configured:",
+    bool(SUPABASE_KEY)
+)
+
+print("----------------------------------------")
 
 
 # --------------------------------------------------
@@ -34,29 +54,36 @@ supabase: Client = None
 if SUPABASE_URL and SUPABASE_KEY:
 
     try:
+
         supabase = create_client(
             SUPABASE_URL,
             SUPABASE_KEY
         )
 
-        print("Supabase connected successfully!")
+        print("Supabase client initialized successfully!")
 
     except Exception as e:
 
-        print("Supabase connection error:", str(e))
+        print(
+            "Supabase initialization failed:",
+            str(e)
+        )
 
 else:
 
-    print("WARNING: Supabase credentials are missing.")
+    print(
+        "WARNING: Supabase credentials are missing."
+    )
 
 
 # --------------------------------------------------
-# CHECK DATABASE CONNECTION
+# DATABASE CONNECTION CHECK
 # --------------------------------------------------
 
 def check_database_connection():
 
     if supabase is None:
+
         raise Exception(
             "Supabase credentials are missing. "
             "Check SUPABASE_URL and SUPABASE_SECRET_KEY."
@@ -69,7 +96,11 @@ def check_database_connection():
 # SAVE PREDICTION
 # --------------------------------------------------
 
-def save_prediction(disease, confidence, image_url=None):
+def save_prediction(
+    disease,
+    confidence,
+    image_url=None
+):
 
     check_database_connection()
 
@@ -94,7 +125,10 @@ def save_prediction(disease, confidence, image_url=None):
 
     except Exception as e:
 
-        print("Prediction save error:", str(e))
+        print(
+            "Prediction save error:",
+            str(e)
+        )
 
         raise Exception(
             f"Could not save prediction: {str(e)}"
@@ -115,15 +149,25 @@ def get_prediction_history():
             supabase
             .table("predictions")
             .select("*")
-            .order("created_at", desc=True)
+            .order(
+                "created_at",
+                desc=True
+            )
             .execute()
+        )
+
+        print(
+            "Prediction history retrieved successfully!"
         )
 
         return response.data
 
     except Exception as e:
 
-        print("History retrieval error:", str(e))
+        print(
+            "History retrieval error:",
+            str(e)
+        )
 
         raise Exception(
             f"Could not retrieve prediction history: {str(e)}"
