@@ -1,56 +1,130 @@
-
-from supabase import Client, create_client
-from app.config import SUPABASE_SECRET_KEY, SUPABASE_URL
-
-
-def get_supabase_client() -> Client:
-    """Create Supabase database connection."""
-
-    if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
-        raise RuntimeError("Supabase credentials are missing.")
-
-    return create_client(
-        SUPABASE_URL,
-        SUPABASE_SECRET_KEY
-    )
+import os
+from dotenv import load_dotenv
+from supabase import create_client, Client
 
 
-def save_prediction(
-    disease: str,
-    confidence: float,
-    image_url: str = None
-):
-    """Save AI prediction into Supabase."""
+# --------------------------------------------------
+# LOAD ENVIRONMENT VARIABLES
+# --------------------------------------------------
 
-    supabase = get_supabase_client()
+BASE_DIR = os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))
+)
 
-    prediction_data = {
+ENV_PATH = os.path.join(BASE_DIR, ".env")
+
+load_dotenv(ENV_PATH)
+
+
+# --------------------------------------------------
+# SUPABASE CONFIGURATION
+# --------------------------------------------------
+
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+
+SUPABASE_KEY = os.getenv("SUPABASE_SECRET_KEY")
+
+
+# --------------------------------------------------
+# CREATE SUPABASE CONNECTION
+# --------------------------------------------------
+
+supabase: Client = None
+
+if SUPABASE_URL and SUPABASE_KEY:
+
+    try:
+        supabase = create_client(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        )
+
+        print("Supabase connected successfully!")
+
+    except Exception as e:
+
+        print("Supabase connection error:", str(e))
+
+else:
+
+    print("WARNING: Supabase credentials are missing.")
+
+
+# --------------------------------------------------
+# CHECK DATABASE CONNECTION
+# --------------------------------------------------
+
+def check_database_connection():
+
+    if supabase is None:
+        raise Exception(
+            "Supabase credentials are missing. "
+            "Check SUPABASE_URL and SUPABASE_SECRET_KEY."
+        )
+
+    return True
+
+
+# --------------------------------------------------
+# SAVE PREDICTION
+# --------------------------------------------------
+
+def save_prediction(disease, confidence, image_url=None):
+
+    check_database_connection()
+
+    data = {
         "disease": disease,
-        "confidence": float(confidence),
+        "confidence": confidence,
         "image_url": image_url
     }
 
-    response = (
-        supabase
-        .table("predictions")
-        .insert(prediction_data)
-        .execute()
-    )
+    try:
 
-    return response.data
+        response = (
+            supabase
+            .table("predictions")
+            .insert(data)
+            .execute()
+        )
 
+        print("Prediction saved successfully!")
+
+        return response.data
+
+    except Exception as e:
+
+        print("Prediction save error:", str(e))
+
+        raise Exception(
+            f"Could not save prediction: {str(e)}"
+        )
+
+
+# --------------------------------------------------
+# GET PREDICTION HISTORY
+# --------------------------------------------------
 
 def get_prediction_history():
-    """Retrieve previous predictions."""
 
-    supabase = get_supabase_client()
+    check_database_connection()
 
-    response = (
-        supabase
-        .table("predictions")
-        .select("*")
-        .order("created_at", desc=True)
-        .execute()
-    )
+    try:
 
-    return response.data
+        response = (
+            supabase
+            .table("predictions")
+            .select("*")
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return response.data
+
+    except Exception as e:
+
+        print("History retrieval error:", str(e))
+
+        raise Exception(
+            f"Could not retrieve prediction history: {str(e)}"
+        )
