@@ -1,16 +1,18 @@
+
 from pathlib import Path
 from PIL import Image, ImageDraw
 import hashlib
 import math
 
-
 # ==========================================
 # TOMATO AI - DATASET INSPECTION
 # ==========================================
 
-ROOT = Path("validation_dataset")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-OUTPUT_FILE = Path("dataset_contact_sheet.jpg")
+ROOT = PROJECT_ROOT / "validator_dataset"
+
+OUTPUT_FILE = PROJECT_ROOT / "dataset_contact_sheet.jpg"
 
 IMAGE_EXTENSIONS = {
     ".jpg",
@@ -25,9 +27,20 @@ THUMB_HEIGHT = 180
 LABEL_HEIGHT = 45
 COLUMNS = 4
 
+MAX_IMAGES_PER_CLASS = 100
 
 # ==========================================
-# CHECK DATASET FOLDERS
+# START INSPECTION
+# ==========================================
+
+print("\n====================================")
+print("TOMATO AI DATASET INSPECTION")
+print("====================================")
+
+print("\nDataset location:", ROOT)
+
+# ==========================================
+# CHECK REQUIRED FOLDERS
 # ==========================================
 
 required_folders = [
@@ -39,30 +52,26 @@ required_folders = [
     ROOT / "test" / "Not_Tomato"
 ]
 
-print("\n====================================")
-print("TOMATO AI DATASET INSPECTION")
-print("====================================\n")
-
 for folder in required_folders:
 
-    if not folder.exists():
+    if not folder.is_dir():
 
-        print("MISSING FOLDER:", folder)
+        print("\nMISSING FOLDER:", folder)
 
-        raise SystemExit(
-            "Please create all required folders first."
-        )
+        print("\nPlease check validator_dataset.")
 
+        raise SystemExit(1)
 
 # ==========================================
-# FIND AND VALIDATE IMAGES
+# INSPECT IMAGES
 # ==========================================
 
 unique_images = {}
-
 invalid_images = []
 
 total_files = 0
+
+print("\nStarting image inspection...")
 
 for folder in required_folders:
 
@@ -80,12 +89,11 @@ for folder in required_folders:
 
         try:
 
-            # Validate image
+            # Verify image integrity
             with Image.open(path) as img:
-
                 img.verify()
 
-            # Calculate duplicate hash
+            # Calculate SHA256 hash
             digest = hashlib.sha256(
                 path.read_bytes()
             ).hexdigest()
@@ -108,21 +116,26 @@ for folder in required_folders:
                 error
             )
 
-
 # ==========================================
-# DISPLAY DATASET SUMMARY
+# DATASET STATISTICS
 # ==========================================
 
 images = list(unique_images.values())
 
 tomato_count = sum(
     1 for item in images
-    if item["class"].lower() == "tomato"
+    if item["class"] == "Tomato"
 )
 
 non_tomato_count = sum(
     1 for item in images
-    if item["class"].lower() == "not_tomato"
+    if item["class"] == "Not_Tomato"
+)
+
+duplicate_count = (
+    total_files
+    - len(unique_images)
+    - len(invalid_images)
 )
 
 print("\n====================================")
@@ -131,32 +144,54 @@ print("====================================")
 
 print("Total image files:", total_files)
 
-print("Unique images:", len(images))
+print("Unique images:", len(unique_images))
 
 print("Tomato images:", tomato_count)
 
-print("Non-tomato images:", non_tomato_count)
+print("Not Tomato images:", non_tomato_count)
 
 print("Invalid images:", len(invalid_images))
 
-print(
-    "Duplicate copies:",
-    total_files - len(images) - len(invalid_images)
+print("Duplicate copies:", duplicate_count)
+
+# ==========================================
+# CREATE SMALL CONTACT SHEET
+# ==========================================
+
+print("\nCreating dataset preview...")
+
+preview_images = []
+
+for class_name in ["Tomato", "Not_Tomato"]:
+
+    class_images = [
+        item for item in images
+        if item["class"] == class_name
+    ]
+
+    selected_images = class_images[
+        :MAX_IMAGES_PER_CLASS
+    ]
+
+    preview_images.extend(selected_images)
+
+# ==========================================
+# CHECK PREVIEW
+# ==========================================
+
+if not preview_images:
+
+    print("\nNo valid images available for preview.")
+
+    raise SystemExit(1)
+
+# ==========================================
+# CREATE PREVIEW CANVAS
+# ==========================================
+
+rows = math.ceil(
+    len(preview_images) / COLUMNS
 )
-
-
-# ==========================================
-# CREATE CONTACT SHEET
-# ==========================================
-
-if not images:
-
-    print("\nNo valid images found.")
-
-    raise SystemExit()
-
-
-rows = math.ceil(len(images) / COLUMNS)
 
 sheet_width = COLUMNS * THUMB_WIDTH
 
@@ -172,12 +207,11 @@ sheet = Image.new(
 
 draw = ImageDraw.Draw(sheet)
 
-
 # ==========================================
-# ADD EACH UNIQUE IMAGE
+# ADD PREVIEW IMAGES
 # ==========================================
 
-for index, item in enumerate(images):
+for index, item in enumerate(preview_images):
 
     path = item["path"]
 
@@ -188,10 +222,7 @@ for index, item in enumerate(images):
             image = original.convert("RGB")
 
             image.thumbnail(
-                (
-                    THUMB_WIDTH - 10,
-                    THUMB_HEIGHT - 10
-                )
+                (210, 170)
             )
 
         x = (
@@ -217,17 +248,14 @@ for index, item in enumerate(images):
             (image_x, image_y)
         )
 
-        label = (
-            f'{item["class"]} | '
-            f'{item["split"]}'
-        )
-
+        # Class label
         draw.text(
             (x + 5, y + THUMB_HEIGHT),
-            label,
+            item["class"],
             fill="black"
         )
 
+        # Filename
         draw.text(
             (x + 5, y + THUMB_HEIGHT + 16),
             path.name[:28],
@@ -237,11 +265,10 @@ for index, item in enumerate(images):
     except Exception as error:
 
         print(
-            "Could not add image:",
+            "PREVIEW ERROR:",
             path.name,
             error
         )
-
 
 # ==========================================
 # SAVE CONTACT SHEET
@@ -249,20 +276,38 @@ for index, item in enumerate(images):
 
 sheet.save(
     OUTPUT_FILE,
+    format="JPEG",
     quality=90
 )
 
+# ==========================================
+# FINAL REPORT
+# ==========================================
+
 print("\n====================================")
-print("INSPECTION COMPLETED")
+print("DATASET INSPECTION COMPLETED")
 print("====================================")
 
-print(
-    "Contact sheet:",
-    OUTPUT_FILE.resolve()
-)
+print("Total image files:", total_files)
 
-print("\nOriginal dataset files were not modified.")
+print("Unique images:", len(unique_images))
+
+print("Tomato images:", tomato_count)
+
+print("Not Tomato images:", non_tomato_count)
+
+print("Invalid images:", len(invalid_images))
+
+print("Duplicate copies:", duplicate_count)
+
+print("Preview images:", len(preview_images))
+
+print("\nContact sheet saved at:")
+
+print(OUTPUT_FILE)
+
+print("\nOriginal dataset images were not modified.")
 
 print("No images were deleted or moved.")
 
-print("====================================")
+print("\n====================================")

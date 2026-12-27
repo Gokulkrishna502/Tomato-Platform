@@ -1,17 +1,39 @@
-# Environment variables
+# Environment variables and secrets
 **/.env
 **/.env.*
 !**/.env.example
 **/supa.env
 
-# Python
+# Python cache
 __pycache__/
 *.pyc
+*.pyo
 
 # Node
 node_modules/
 
-# Virtual environment
+# Virtual environments
 venv/
 .venv/
+
+# Editor settings
 .vscode/
+
+# Local datasets and training artifacts
+/validator_dataset/
+/validator_models/
+
+# Generated dataset preview
+/dataset_contact_sheet.jpg
+
+# Local backup file
+/backend/app/main_backup.py
+
+# Ignore only the root TensorFlow evaluation script
+/evaluate_validator.py
+
+# Local backup evaluation report
+/backend/validator_evaluation_report.txt
+
+# Log files
+*.log

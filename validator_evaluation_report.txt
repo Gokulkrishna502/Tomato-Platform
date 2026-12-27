@@ -1,0 +1,31 @@
+
+====================================
+TOMATO AI VALIDATOR RESULTS
+====================================
+
+Model: tomato_validator.onnx
+Threshold: 0.5
+
+Total test images: 8145
+Successfully evaluated: 8145
+Failed images: 0
+
+Accuracy:  98.12%
+Precision: 95.99%
+Recall:    98.49%
+F1-score:  97.23%
+
+CONFUSION MATRIX
+
+                 Predicted
+              Not Tomato  Tomato
+
+Actual Not Tomato     5310      112
+Actual Tomato           41     2682
+
+True Negatives: 5310
+False Positives: 112
+False Negatives: 41
+True Positives: 2682
+
+====================================
