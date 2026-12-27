@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import diseaseInfo from "../data/diseaseInfo";
 
+// Live Render backend URL
 const API_URL = "https://tomato-platform-5.onrender.com";
 
 function Home() {
@@ -32,12 +33,15 @@ function Home() {
 
       setHistory(data.history || []);
     } catch (err) {
-      setHistoryError(err.message || "Unable to connect to the server.");
+      setHistoryError(
+        err.message || "Unable to connect to the backend."
+      );
     } finally {
       setHistoryLoading(false);
     }
   }, []);
 
+  // Load history when page opens
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
@@ -73,7 +77,7 @@ function Home() {
     setError("");
   };
 
-  // Predict disease
+  // Predict tomato disease
   const handlePredict = async () => {
     if (!file) {
       setError("Please select a tomato leaf image first.");
@@ -103,7 +107,13 @@ function Home() {
         );
       }
 
+      if (!data.success) {
+        throw new Error(data.message || "Prediction failed.");
+      }
+
       setResult(data);
+
+      // Refresh history after successful prediction
       await fetchHistory();
 
     } catch (err) {
@@ -120,6 +130,7 @@ function Home() {
   return (
     <div style={styles.page}>
 
+      {/* Header */}
       <header style={styles.header}>
         <h1>🍅 Tomato AI Platform</h1>
         <p>AI-Powered Tomato Disease Detection</p>
@@ -127,6 +138,7 @@ function Home() {
 
       <main style={styles.container}>
 
+        {/* Image Upload Section */}
         <section style={styles.section}>
           <h2>Tomato Leaf Disease Detection</h2>
 
@@ -156,6 +168,7 @@ function Home() {
               style={{
                 ...styles.button,
                 opacity: loading || !file ? 0.6 : 1,
+                cursor: loading || !file ? "not-allowed" : "pointer",
               }}
             >
               {loading ? "Analyzing..." : "Analyze Image"}
@@ -171,6 +184,7 @@ function Home() {
           {error && <div style={styles.error}>{error}</div>}
         </section>
 
+        {/* Prediction Result */}
         {result && (
           <section style={styles.result}>
             <h2>Prediction Result</h2>
@@ -243,7 +257,9 @@ function Home() {
           )}
 
           {historyLoading && (
-            <p style={styles.info}>Loading prediction history...</p>
+            <p style={styles.info}>
+              Loading prediction history...
+            </p>
           )}
 
           {!historyLoading && history.length === 0 && !historyError && (
@@ -266,14 +282,19 @@ function Home() {
                   {history.map((item) => (
                     <tr key={item.id}>
                       <td style={styles.td}>{item.id}</td>
+
                       <td style={styles.td}>
                         {formatDisease(item.disease)}
                       </td>
+
                       <td style={styles.td}>
                         {Number(item.confidence).toFixed(2)}%
                       </td>
+
                       <td style={styles.td}>
-                        {new Date(item.created_at).toLocaleString()}
+                        {item.created_at
+                          ? new Date(item.created_at).toLocaleString()
+                          : "N/A"}
                       </td>
                     </tr>
                   ))}
@@ -285,6 +306,7 @@ function Home() {
 
       </main>
 
+      {/* Footer */}
       <footer style={styles.footer}>
         Tomato AI Platform | Powered by MobileNetV2
       </footer>
@@ -293,6 +315,7 @@ function Home() {
   );
 }
 
+// CSS Styles
 const styles = {
   page: {
     minHeight: "100vh",
@@ -345,7 +368,6 @@ const styles = {
     border: "none",
     padding: "13px 25px",
     borderRadius: "8px",
-    cursor: "pointer",
     marginTop: "20px",
     fontSize: "16px",
   },
