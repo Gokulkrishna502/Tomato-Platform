@@ -1,4 +1,3 @@
-
 import os
 import io
 import numpy as np
@@ -27,6 +26,10 @@ app = FastAPI(
 # --------------------------------------------------
 
 origins = [
+    # Deployed Vercel frontend
+    "https://tomato-platform.vercel.app",
+
+    # Local development
     "http://localhost:5173",
     "http://localhost:5174",
     "http://localhost:5175",
@@ -241,9 +244,6 @@ def predict_disease(image_bytes):
                 "Model output does not match configured disease classes."
             )
 
-        # Convert model outputs into probabilities.
-        # Confirm whether the ONNX model already outputs
-        # probabilities before using this calculation.
         shifted = predictions - np.max(predictions)
 
         exp_values = np.exp(shifted)
