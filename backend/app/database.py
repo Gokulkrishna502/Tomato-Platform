@@ -1,174 +1,268 @@
-import os
-from dotenv import load_dotenv
-from supabase import create_client, Client
+from pathlib import Path
+from PIL import Image, ImageDraw
+import hashlib
+import math
 
 
-# --------------------------------------------------
-# LOAD ENVIRONMENT VARIABLES
-# --------------------------------------------------
+# ==========================================
+# TOMATO AI - DATASET INSPECTION
+# ==========================================
 
-BASE_DIR = os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__))
-)
+ROOT = Path("validation_dataset")
 
-ENV_PATH = os.path.join(BASE_DIR, ".env")
+OUTPUT_FILE = Path("dataset_contact_sheet.jpg")
 
-load_dotenv(ENV_PATH)
+IMAGE_EXTENSIONS = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".bmp"
+}
 
-
-# --------------------------------------------------
-# SUPABASE CONFIGURATION
-# --------------------------------------------------
-
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_SECRET_KEY")
-
-
-# --------------------------------------------------
-# SAFE ENVIRONMENT DIAGNOSTICS
-# --------------------------------------------------
-
-print("----------------------------------------")
-print("SUPABASE ENVIRONMENT CHECK")
-print("----------------------------------------")
-
-print(
-    "SUPABASE_URL configured:",
-    bool(SUPABASE_URL)
-)
-
-print(
-    "SUPABASE_SECRET_KEY configured:",
-    bool(SUPABASE_KEY)
-)
-
-print("----------------------------------------")
+THUMB_WIDTH = 220
+THUMB_HEIGHT = 180
+LABEL_HEIGHT = 45
+COLUMNS = 4
 
 
-# --------------------------------------------------
-# CREATE SUPABASE CONNECTION
-# --------------------------------------------------
+# ==========================================
+# CHECK DATASET FOLDERS
+# ==========================================
 
-supabase: Client = None
+required_folders = [
+    ROOT / "train" / "Tomato",
+    ROOT / "train" / "Not_Tomato",
+    ROOT / "validation" / "Tomato",
+    ROOT / "validation" / "Not_Tomato",
+    ROOT / "test" / "Tomato",
+    ROOT / "test" / "Not_Tomato"
+]
 
-if SUPABASE_URL and SUPABASE_KEY:
+print("\n====================================")
+print("TOMATO AI DATASET INSPECTION")
+print("====================================\n")
 
-    try:
+for folder in required_folders:
 
-        supabase = create_client(
-            SUPABASE_URL,
-            SUPABASE_KEY
-        )
+    if not folder.exists():
 
-        print("Supabase client initialized successfully!")
+        print("MISSING FOLDER:", folder)
 
-    except Exception as e:
-
-        print(
-            "Supabase initialization failed:",
-            str(e)
-        )
-
-else:
-
-    print(
-        "WARNING: Supabase credentials are missing."
-    )
-
-
-# --------------------------------------------------
-# DATABASE CONNECTION CHECK
-# --------------------------------------------------
-
-def check_database_connection():
-
-    if supabase is None:
-
-        raise Exception(
-            "Supabase credentials are missing. "
-            "Check SUPABASE_URL and SUPABASE_SECRET_KEY."
-        )
-
-    return True
-
-
-# --------------------------------------------------
-# SAVE PREDICTION
-# --------------------------------------------------
-
-def save_prediction(
-    disease,
-    confidence,
-    image_url=None
-):
-
-    check_database_connection()
-
-    data = {
-        "disease": disease,
-        "confidence": confidence,
-        "image_url": image_url
-    }
-
-    try:
-
-        response = (
-            supabase
-            .table("predictions")
-            .insert(data)
-            .execute()
-        )
-
-        print("Prediction saved successfully!")
-
-        return response.data
-
-    except Exception as e:
-
-        print(
-            "Prediction save error:",
-            str(e)
-        )
-
-        raise Exception(
-            f"Could not save prediction: {str(e)}"
+        raise SystemExit(
+            "Please create all required folders first."
         )
 
 
-# --------------------------------------------------
-# GET PREDICTION HISTORY
-# --------------------------------------------------
+# ==========================================
+# FIND AND VALIDATE IMAGES
+# ==========================================
 
-def get_prediction_history():
+unique_images = {}
 
-    check_database_connection()
+invalid_images = []
 
-    try:
+total_files = 0
 
-        response = (
-            supabase
-            .table("predictions")
-            .select("*")
-            .order(
-                "created_at",
-                desc=True
+for folder in required_folders:
+
+    print("\nChecking:", folder)
+
+    for path in sorted(folder.iterdir()):
+
+        if not path.is_file():
+            continue
+
+        if path.suffix.lower() not in IMAGE_EXTENSIONS:
+            continue
+
+        total_files += 1
+
+        try:
+
+            # Validate image
+            with Image.open(path) as img:
+
+                img.verify()
+
+            # Calculate duplicate hash
+            digest = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+
+            if digest not in unique_images:
+
+                unique_images[digest] = {
+                    "path": path,
+                    "class": folder.name,
+                    "split": folder.parent.name
+                }
+
+        except Exception as error:
+
+            invalid_images.append(path)
+
+            print(
+                "INVALID IMAGE:",
+                path.name,
+                error
             )
-            .execute()
+
+
+# ==========================================
+# DISPLAY DATASET SUMMARY
+# ==========================================
+
+images = list(unique_images.values())
+
+tomato_count = sum(
+    1 for item in images
+    if item["class"].lower() == "tomato"
+)
+
+non_tomato_count = sum(
+    1 for item in images
+    if item["class"].lower() == "not_tomato"
+)
+
+print("\n====================================")
+print("DATASET SUMMARY")
+print("====================================")
+
+print("Total image files:", total_files)
+
+print("Unique images:", len(images))
+
+print("Tomato images:", tomato_count)
+
+print("Non-tomato images:", non_tomato_count)
+
+print("Invalid images:", len(invalid_images))
+
+print(
+    "Duplicate copies:",
+    total_files - len(images) - len(invalid_images)
+)
+
+
+# ==========================================
+# CREATE CONTACT SHEET
+# ==========================================
+
+if not images:
+
+    print("\nNo valid images found.")
+
+    raise SystemExit()
+
+
+rows = math.ceil(len(images) / COLUMNS)
+
+sheet_width = COLUMNS * THUMB_WIDTH
+
+sheet_height = rows * (
+    THUMB_HEIGHT + LABEL_HEIGHT
+)
+
+sheet = Image.new(
+    "RGB",
+    (sheet_width, sheet_height),
+    "white"
+)
+
+draw = ImageDraw.Draw(sheet)
+
+
+# ==========================================
+# ADD EACH UNIQUE IMAGE
+# ==========================================
+
+for index, item in enumerate(images):
+
+    path = item["path"]
+
+    try:
+
+        with Image.open(path) as original:
+
+            image = original.convert("RGB")
+
+            image.thumbnail(
+                (
+                    THUMB_WIDTH - 10,
+                    THUMB_HEIGHT - 10
+                )
+            )
+
+        x = (
+            index % COLUMNS
+        ) * THUMB_WIDTH
+
+        y = (
+            index // COLUMNS
+        ) * (
+            THUMB_HEIGHT + LABEL_HEIGHT
         )
+
+        image_x = x + (
+            THUMB_WIDTH - image.width
+        ) // 2
+
+        image_y = y + (
+            THUMB_HEIGHT - image.height
+        ) // 2
+
+        sheet.paste(
+            image,
+            (image_x, image_y)
+        )
+
+        label = (
+            f'{item["class"]} | '
+            f'{item["split"]}'
+        )
+
+        draw.text(
+            (x + 5, y + THUMB_HEIGHT),
+            label,
+            fill="black"
+        )
+
+        draw.text(
+            (x + 5, y + THUMB_HEIGHT + 16),
+            path.name[:28],
+            fill="blue"
+        )
+
+    except Exception as error:
 
         print(
-            "Prediction history retrieved successfully!"
+            "Could not add image:",
+            path.name,
+            error
         )
 
-        return response.data
 
-    except Exception as e:
+# ==========================================
+# SAVE CONTACT SHEET
+# ==========================================
 
-        print(
-            "History retrieval error:",
-            str(e)
-        )
+sheet.save(
+    OUTPUT_FILE,
+    quality=90
+)
 
-        raise Exception(
-            f"Could not retrieve prediction history: {str(e)}"
-        )
+print("\n====================================")
+print("INSPECTION COMPLETED")
+print("====================================")
+
+print(
+    "Contact sheet:",
+    OUTPUT_FILE.resolve()
+)
+
+print("\nOriginal dataset files were not modified.")
+
+print("No images were deleted or moved.")
+
+print("====================================")
