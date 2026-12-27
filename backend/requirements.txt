@@ -3,3 +3,6 @@ uvicorn[standard]
 supabase
 python-dotenv
 httpx
+onnxruntime==1.32.0
+numpy==2.5.5
+Pillow==13.0.0
